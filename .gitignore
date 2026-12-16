@@ -1,0 +1,31 @@
+# Model weights and NVIDIA firmware/blobs. fetch_qwen4.sh stores these
+# outside the repo; the patterns are here so a local copy cannot be committed.
+*.gguf
+*.run
+gsp_*.bin
+open-gpu-kernel-modules*/
+
+# Built images and firmware variable stores.
+*.iso
+*.img
+*.qcow2
+*.fd
+images/out/
+vms/out/
+
+# Tokens, secrets, serial consoles (the boot bearer token is printed on COM1).
+.env
+.env.*
+!.env.example
+secrets/
+*.token
+*serial*.log
+
+# Run artifacts: boards, transcripts, llama-server pidfiles.
+runs/
+
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.mypy_cache/
