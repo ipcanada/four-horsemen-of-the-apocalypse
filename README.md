@@ -1,6 +1,8 @@
 # four-horsemen-of-the-apocalypse
 
-Four Qwen4-35B-A3B agents, one per RTX 3090, on a dual-socket host, plus a small orchestrator that makes them share one board.
+Four Qwen4-35B-A3B agents, one per RTX 3090, running as llm.asm UEFI guests.
+
+Each guest is a bare-metal VM: it boots [llm.asm](https://github.com/alesha-pro/llm.asm) from UEFI with that 3090 passed through, and there is no Linux in the guest. An orchestrator coordinates the four agents so they collaborate on one shared board.
 
 Host requirements:
 
@@ -9,11 +11,33 @@ Host requirements:
 - more than 256 GB of host RAM
 - an additional external power supply, so all four GPUs can run at maximum capacity
 
-Each agent is a [llm.asm](https://github.com/alesha-pro/llm.asm) UEFI guest with one 3090 passed through. The engine is pinned as a submodule at `db1c05124aa4dfb250560f8518cd8adb46e703fe`. The same orchestrator talks to llama.cpp `llama-server` when you want a baseline that still uses the NVIDIA driver. No GPU behavior in this tree has been run on target hardware. What was checked in the engine source is separated from what is still an open question in `docs/open-questions.md`.
+No GPU behavior in this tree has been run on target hardware. Facts below that come from the engine were read in the pinned submodule. What is still untested is in `docs/open-questions.md`.
+
+## About llm.asm
 
 ![llm.asm bare-metal chat and GPU monitor](docs/images/llm-asm-qwen4-cyberpunk.png)
 
 *Bare-metal chat and GPU monitor. Screenshot from [alesha-pro/llm.asm](https://github.com/alesha-pro/llm.asm) (MIT).*
+
+[llm.asm](https://github.com/alesha-pro/llm.asm) is a bare-metal UEFI LLM engine by alesha-pro, under the MIT license. The guest has no Linux, no CUDA, no NVIDIA driver, and no libc. This repo pins it at `db1c05124aa4dfb250560f8518cd8adb46e703fe` (`third_party/llm.asm`).
+
+At boot the UEFI image scans PCI itself (ACPI MCFG / ECAM in `00-engine/baremetal/discovery.inc`), brings up the GPU from its BARs, and starts NVIDIA's signed GSP-RM firmware (R610 on GA10x). Inference then runs hand-assembled SM86 kernels. The flagship model in that README is Qwen4-35B-A3B as an UD-IQ4_XS GGUF plus a second file, the PLE N-gram table (about 11 GiB). Upstream's quick start asks for guest RAM of at least 1.5× the combined GGUF and PLE size.
+
+The author reports, on one RTX 3090, short-context decode of 145–150 tok/s and a peak of 153.5 tok/s (MTP K=1), with the 64K FP16 KV cache using 22,398 / 24,576 MiB of VRAM. The screenshot above is upstream's own capture at 149.0 tok/s. Those speeds are upstream claims. This repo has not measured them.
+
+Three interfaces matter here. The 1280×800 framebuffer is the split chat and GPU monitor in the screenshot. COM1 is the serial console, and it prints the boot bearer token (`NET: Bearer` and 32 hex digits). Port 8080 is a plaintext OpenAI-compatible HTTP/SSE API (`/v1/chat/completions`); protected routes need that bearer token.
+
+The limits are why there is one VM per GPU. The PCI scan keeps only the first matching GPU (`gpu_ecam` is set once). The runtime is a polled loop on the bootstrap processor, so the guest uses one CPU core. The NIC drivers are Intel e1000/e1000e (`8086:100E`, `10D3`, `100F`, `1004`) and Realtek RTL8168H (`10EC:8168`, MAC XID `0x541`) only, which is why each guest gets an emulated e1000e. Guest RAM has to be large (the 1.5× floor above), and GSP setup encodes some firmware regions as one contiguous system-memory range (`libos_region`). A single guest therefore cannot use four 3090s. Each card gets its own VM, with a large hugepage allocation on the NUMA node that owns the card.
+
+## llama.cpp baseline
+
+llama.cpp is optional. The llm.asm path does not require it, and `baseline/` can be ignored.
+
+It is there for three reasons:
+
+- It works sooner. `llama-server` is ordinary Linux with the NVIDIA driver, so the orchestrator and the four agents can collaborate before GPU passthrough, the ISO build, and the firmware boot are working.
+- Troubleshooting. The orchestrator speaks only the OpenAI-compatible API, so the backend is interchangeable. Point it at `llama-server` and a failure that remains is in the orchestrator. A failure that disappears is in the llm.asm guests.
+- A speed comparison. Use it to time llm.asm's claimed decode rate on your own cards. The 145–150 tok/s figures above are the author's, not a result from this tree.
 
 ## Architecture
 
@@ -136,7 +160,7 @@ Full commands are in `docs/runbook.md`. The order is:
 
 1. BIOS: VT-d, Above 4G decoding, UEFI. Resizable BAR stays optional. `host/bios-checklist.md`.
 2. Host kernel (`intel_iommu=on iommu=pt`), reboot, `host/discover.sh`, fill the inventory, hugepages, private bridge. Do not bind vfio yet.
-3. Baseline: four `llama-server` processes, one GPU each, while the NVIDIA driver still owns the cards. No power cap is applied.
+3. Optional baseline: four `llama-server` processes, one GPU each, while the NVIDIA driver still owns the cards. No power cap is applied. Skip this if you are not using `baseline/`.
 4. One llm.asm guest: build the ISO, bind that card and its HDMI audio function, boot one domain, read the bearer token off the serial log.
 5. The other three guests, then the orchestrator VM, then tmux and `horsemen run`.
 
