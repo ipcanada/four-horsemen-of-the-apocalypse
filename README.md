@@ -28,7 +28,6 @@
 ╚═╝  ╚═╝╚═╝      ╚═════╝  ╚═════╝╚═╝  ╚═╝╚══════╝╚═╝   ╚═╝     ╚══════╝╚══════╝
 ```
 
-# four-horsemen-of-the-apocalypse
 
 Four Qwen4-35B-A3B agents, one per RTX 3090, running as llm.asm UEFI guests.
 
