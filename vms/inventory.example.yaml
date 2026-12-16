@@ -1,6 +1,6 @@
 # Copy to inventory.yaml and replace every REPLACE_ME.
 # host/discover.sh prints the PCI addresses, IOMMU groups, and NUMA nodes.
-# Nothing in this file was read from a P920.
+# Nothing in this file was read from a specific machine.
 version: 1
 private_bridge: br-horsemen
 private_gateway: 192.168.100.1

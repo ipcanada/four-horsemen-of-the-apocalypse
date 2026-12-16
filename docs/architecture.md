@@ -1,11 +1,11 @@
 # Architecture
 
-Four Qwen4-35B-A3B guests, one per RTX 3090, on a ThinkStation P920. A fifth VM is the only thing that talks to them. Nothing in this file was measured on that machine.
+Four Qwen4-35B-A3B guests, one per RTX 3090, on a dual-socket host with more than 256 GB of RAM and an additional external power supply so all four GPUs can run at maximum capacity. A fifth VM is the only thing that talks to them. Nothing in this file was measured on target hardware.
 
 ```mermaid
 flowchart TB
   operator[Operator SSH]
-  subgraph host [P920 Linux host]
+  subgraph host [dual-socket Linux host]
     vfio[VFIO: four RTX 3090s and HDMI audio]
     br[br-horsemen private bridge]
     g0[gpu0 UEFI llm.asm]
@@ -43,6 +43,47 @@ Checked in that commit, not re-run here:
 - Remote tools start disabled. `/httptools on` is a local console command. A request that carries a system message runs with tools disabled (`SECURITY.md`).
 
 The ISO build inputs come from upstream `scripts/fetch_qwen4.sh`: Unsloth `Qwen4-35B-A3B-GGUF` UD-IQ4_XS shard 1, the second shard (the PLE N-gram table), NVIDIA GSP firmware `gsp_ga10x.bin` 610.43.02, and the open-gpu-kernel-modules tree at that tag. `images/build-iso.sh` passes `TARGET=nvidia-ga10x`.
+
+## Networking
+
+Addresses below are the example inventory (`vms/inventory.example.yaml`) and the scripts that render it. The private bridge is `br-horsemen`, `192.168.100.0/24`. The host sits at `192.168.100.1` and runs dnsmasq with `port=0`, `dhcp-option=3`, and `dhcp-option=6`, so guests get a lease and neither a default route nor DNS. `host/nftables-private-bridge.nft` drops forwarded traffic that enters or leaves the bridge. GPU guests have one e1000e and serve plaintext HTTP with a bearer token on port 8080. The orchestrator's second NIC is on the LAN for SSH; Tailscale is commented out of the cloud-init seed. VNC listens on `127.0.0.1` (GPU guests `5900`–`5903`, orchestrator `5910`). Serial logs are `/var/log/horsemen/gpuN-serial.log`. The llama.cpp baseline listens on `127.0.0.1:8081-8084` and is not on the bridge.
+
+```mermaid
+flowchart TB
+  op[Operator]
+  lan[LAN]
+  ts[Tailscale optional]
+  op --> lan
+  ts -.-> lan
+
+  subgraph host [Linux host]
+    llama["llama-server baseline<br/>127.0.0.1:8081-8084"]
+    vnc["VNC listen 127.0.0.1<br/>gpu0-gpu3 :5900-5903<br/>orchestrator :5910"]
+    serial["COM1 logs<br/>/var/log/horsemen/gpuN-serial.log"]
+    nft["nftables inet horsemen<br/>drop forward on or off br-horsemen"]
+    orch["orchestrator VM<br/>LAN NIC: SSH"]
+
+    subgraph br ["br-horsemen 192.168.100.0/24"]
+      gw["host 192.168.100.1<br/>dnsmasq, no DNS, no default route"]
+      orchPriv["orchestrator private NIC<br/>192.168.100.2"]
+      g0["gpu0 e1000e<br/>192.168.100.10:8080<br/>plain HTTP, bearer token"]
+      g1["gpu1 e1000e<br/>192.168.100.11:8080"]
+      g2["gpu2 e1000e<br/>192.168.100.12:8080"]
+      g3["gpu3 e1000e<br/>192.168.100.13:8080"]
+    end
+  end
+
+  lan -->|SSH| orch
+  orch --- orchPriv
+  gw --- orchPriv
+  gw --- g0
+  gw --- g1
+  gw --- g2
+  gw --- g3
+  nft -.-> br
+  vnc -.-> br
+  serial -.-> br
+```
 
 ## Orchestrator
 

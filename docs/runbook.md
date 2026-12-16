@@ -1,6 +1,6 @@
 # Bring-up
 
-Do these in order. Steps that boot a GPU guest or move a card to vfio have not been run on the P920 this repo was written for. Expect to stop and read `open-questions.md` when a guest does something the XML only hopes for.
+Do these in order. Steps that boot a GPU guest or move a card to vfio have not been run on target hardware. Expect to stop and read `open-questions.md` when a guest does something the XML only hopes for. The host needs four RTX 3090s, two sockets, more than 256 GB of RAM, and an additional external power supply so all four GPUs can run at maximum capacity.
 
 ## 1. BIOS
 

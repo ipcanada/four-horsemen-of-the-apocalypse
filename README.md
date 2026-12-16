@@ -1,8 +1,19 @@
 # four-horsemen-of-the-apocalypse
 
-Four Qwen4-35B-A3B agents on a Lenovo ThinkStation P920 (dual socket, 384 GB RAM, four RTX 3090s, extra 1000 W supply), plus a small orchestrator that makes them share one board.
+Four Qwen4-35B-A3B agents, one per RTX 3090, on a dual-socket host, plus a small orchestrator that makes them share one board.
 
-Each agent is a [llm.asm](https://github.com/alesha-pro/llm.asm) UEFI guest with one 3090 passed through. The engine is pinned as a submodule at `db1c05124aa4dfb250560f8518cd8adb46e703fe`. The same orchestrator talks to llama.cpp `llama-server` when you want a baseline that still uses the NVIDIA driver. No GPU behavior in this tree has been run on the P920. What was checked in the engine source is separated from what is still an open question in `docs/open-questions.md`.
+Host requirements:
+
+- four RTX 3090s
+- a dual-socket machine, so each guest can be pinned to the NUMA node its card hangs off
+- more than 256 GB of host RAM
+- an additional external power supply, so all four GPUs can run at maximum capacity
+
+Each agent is a [llm.asm](https://github.com/alesha-pro/llm.asm) UEFI guest with one 3090 passed through. The engine is pinned as a submodule at `db1c05124aa4dfb250560f8518cd8adb46e703fe`. The same orchestrator talks to llama.cpp `llama-server` when you want a baseline that still uses the NVIDIA driver. No GPU behavior in this tree has been run on target hardware. What was checked in the engine source is separated from what is still an open question in `docs/open-questions.md`.
+
+![llm.asm bare-metal chat and GPU monitor](docs/images/llm-asm-qwen4-cyberpunk.png)
+
+*Bare-metal chat and GPU monitor. Screenshot from [alesha-pro/llm.asm](https://github.com/alesha-pro/llm.asm) (MIT).*
 
 ## Architecture
 
@@ -11,7 +22,7 @@ Linux host, KVM, VFIO. Five guests: `gpu0`–`gpu3` (q35, OVMF, the llm.asm ISO,
 ```mermaid
 flowchart TB
   operator[Operator SSH]
-  subgraph host [P920 Linux host]
+  subgraph host [dual-socket Linux host]
     vfio[VFIO: four RTX 3090s and HDMI audio]
     br[br-horsemen private bridge]
     g0[gpu0 UEFI llm.asm]
@@ -35,6 +46,49 @@ flowchart TB
 ```
 
 PCI addresses and NUMA nodes are inventory fields. `host/discover.sh` prints them; `vms/inventory.example.yaml` ships with `REPLACE_ME` until you fill them in. Engine details that were read from the pinned tree (first GPU only, bootstrap-processor loop, e1000e, `:8080`, the 24 KiB buffer) are in `docs/architecture.md`.
+
+## Networking
+
+The GPU APIs exist only on `br-horsemen` (`192.168.100.0/24`). dnsmasq on the host answers DHCP from `192.168.100.1`, with DNS disabled (`port=0`) and with no default route advertised. The host nftables table `inet horsemen` drops forwarding onto or off that bridge. SSH arrives on the orchestrator's LAN NIC. Tailscale is optional and is not installed by the cloud-init seed.
+
+```mermaid
+flowchart TB
+  op[Operator]
+  lan[LAN]
+  ts[Tailscale optional]
+  op --> lan
+  ts -.-> lan
+
+  subgraph host [Linux host]
+    llama["llama-server baseline<br/>127.0.0.1:8081-8084"]
+    vnc["VNC listen 127.0.0.1<br/>gpu0-gpu3 :5900-5903<br/>orchestrator :5910"]
+    serial["COM1 logs<br/>/var/log/horsemen/gpuN-serial.log"]
+    nft["nftables inet horsemen<br/>drop forward on or off br-horsemen"]
+    orch["orchestrator VM<br/>LAN NIC: SSH"]
+
+    subgraph br ["br-horsemen 192.168.100.0/24"]
+      gw["host 192.168.100.1<br/>dnsmasq, no DNS, no default route"]
+      orchPriv["orchestrator private NIC<br/>192.168.100.2"]
+      g0["gpu0 e1000e<br/>192.168.100.10:8080<br/>plain HTTP, bearer token"]
+      g1["gpu1 e1000e<br/>192.168.100.11:8080"]
+      g2["gpu2 e1000e<br/>192.168.100.12:8080"]
+      g3["gpu3 e1000e<br/>192.168.100.13:8080"]
+    end
+  end
+
+  lan -->|SSH| orch
+  orch --- orchPriv
+  gw --- orchPriv
+  gw --- g0
+  gw --- g1
+  gw --- g2
+  gw --- g3
+  nft -.-> br
+  vnc -.-> br
+  serial -.-> br
+```
+
+The bearer token is the latest `NET: Bearer` line in each guest's serial log. The llama.cpp baseline is a host process on loopback, used while the NVIDIA driver still owns the cards, and it is not attached to `br-horsemen`.
 
 ## Orchestrator
 

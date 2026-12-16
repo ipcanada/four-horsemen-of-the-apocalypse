@@ -1,6 +1,6 @@
 # Open questions
 
-Nothing below has been tried on the P920. The engine facts cited from llm.asm were read at commit `db1c05124aa4dfb250560f8518cd8adb46e703fe`.
+Nothing below has been tried on target hardware. The engine facts cited from llm.asm were read at commit `db1c05124aa4dfb250560f8518cd8adb46e703fe`. The host this tree is written for is a dual-socket machine with four RTX 3090s, more than 256 GB of RAM, and an additional external power supply so all four GPUs can run at maximum capacity.
 
 ## GPU reset after the guest reboots
 
@@ -8,7 +8,7 @@ The domain XML sets `managed='yes'` on each hostdev, which asks libvirt to detac
 
 ## How much host RAM a Qwen4 guest needs
 
-Upstream's quick start says guest RAM should be at least 1.5× the GGUF size, and gives 32 GiB for the single-file 35B-A3B. The Qwen4 ISO also carries an 11.5 GB PLE shard. Some GSP regions want a contiguous system-memory range (`libos_region` in the architecture notes); radix3 source frames are allowed to be discontiguous. This tree allocates 32 GiB of 1 GiB hugepages on the card's NUMA node so the guest allocation is made of large host pages. That is a choice, not a measurement. If the loader halts, raise `memory_mib` in the inventory. 384 GiB on the host is enough to try 48 GiB per guest (two guests per socket is 96 GiB plus the orchestrator).
+Upstream's quick start says guest RAM should be at least 1.5× the GGUF size, and gives 32 GiB for the single-file 35B-A3B. The Qwen4 ISO also carries an 11.5 GB PLE shard. Some GSP regions want a contiguous system-memory range (`libos_region` in the architecture notes); radix3 source frames are allowed to be discontiguous. This tree allocates 32 GiB of 1 GiB hugepages on the card's NUMA node so the guest allocation is made of large host pages. That is a choice, not a measurement. If the loader halts, raise `memory_mib` in the inventory. A host with more than 256 GB can try 48 GiB per guest: two guests on one socket is 96 GiB, and four guests plus the orchestrator still fit.
 
 The brief's "~30 GiB physically contiguous per instance" is not a number the upstream docs state as one allocation.
 
@@ -24,7 +24,7 @@ Each GPU domain also has an emulated VGA marked primary, so noVNC/VNC has a fram
 
 ## Host console
 
-A typical P920 has no iGPU. After all four 3090s are on vfio there may be no local display. How the host is reached (IPMI, a serial header, an existing SSH session) is a property of the specific machine. `video=efifb:off` is deliberately not in `host/kernel.md`.
+Dual-socket boards often have no iGPU. After all four 3090s are on vfio there may be no local display. How the host is reached (IPMI, a serial header, an existing SSH session) is a property of the specific machine. `video=efifb:off` is deliberately not in `host/kernel.md`.
 
 ## IOMMU groups and NUMA
 
@@ -32,7 +32,7 @@ A typical P920 has no iGPU. After all four 3090s are on vfio there may be no loc
 
 ## Resizable BAR and power
 
-ReBAR is optional in the upstream quick start and untested here. The external 1000 W supply and "no software power cap" are a hardware decision. No script calls `nvidia-smi -pl`. Whether four 3090s at board power are stable in this chassis is untested, and this repo is not an electrical guide.
+ReBAR is optional in the upstream quick start and untested here. An additional external power supply is part of the host requirement so all four GPUs can run at maximum capacity, and no script sets a software power cap. No script calls `nvidia-smi -pl`. Whether four 3090s at board power are stable on a given chassis is untested, and this repo is not an electrical guide.
 
 ## One ISO, four readers
 
