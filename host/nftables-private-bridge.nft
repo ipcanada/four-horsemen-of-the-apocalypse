@@ -1,0 +1,9 @@
+# Drop any host forwarding on or off br-horsemen.
+# The orchestrator VM has its own NIC on this bridge and must not be a router.
+table inet horsemen {
+  chain forward {
+    type filter hook forward priority 0; policy accept;
+    iifname "br-horsemen" oifname != "br-horsemen" drop
+    oifname "br-horsemen" iifname != "br-horsemen" drop
+  }
+}

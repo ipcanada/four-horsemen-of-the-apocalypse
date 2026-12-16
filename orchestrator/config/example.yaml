@@ -1,0 +1,35 @@
+# Endpoints for the four llm.asm guests on the private bridge.
+# Tokens are never stored here. Each guest prints `NET: Bearer <32 hex>`
+# on COM1; point serial_log at that file, or export the token_env variable.
+# The same file works against llama.cpp llama-server (see baseline/).
+mode: round-robin
+max_rounds: 4
+max_request_bytes: 12000
+recent_messages: 6
+max_tokens: 1024
+roles_file: roles.yaml
+agents:
+  - name: gpu0
+    role: planner
+    base_url: http://192.168.100.10:8080/v1
+    model: qwen4-35b-a3b
+    token_env: GPU0_TOKEN
+    serial_log: /var/log/horsemen/gpu0-serial.log
+  - name: gpu1
+    role: coder
+    base_url: http://192.168.100.11:8080/v1
+    model: qwen4-35b-a3b
+    token_env: GPU1_TOKEN
+    serial_log: /var/log/horsemen/gpu1-serial.log
+  - name: gpu2
+    role: critic
+    base_url: http://192.168.100.12:8080/v1
+    model: qwen4-35b-a3b
+    token_env: GPU2_TOKEN
+    serial_log: /var/log/horsemen/gpu2-serial.log
+  - name: gpu3
+    role: tester
+    base_url: http://192.168.100.13:8080/v1
+    model: qwen4-35b-a3b
+    token_env: GPU3_TOKEN
+    serial_log: /var/log/horsemen/gpu3-serial.log
