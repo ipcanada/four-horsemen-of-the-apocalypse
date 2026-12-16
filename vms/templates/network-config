@@ -1,0 +1,13 @@
+version: 2
+ethernets:
+  private:
+    match:
+      macaddress: "__MAC_PRIVATE__"
+    addresses:
+      - __PRIVATE_ADDRESS__
+    dhcp4: false
+  lan:
+    match:
+      macaddress: "__MAC_LAN__"
+    dhcp4: true
+    optional: true

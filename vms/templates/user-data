@@ -1,0 +1,30 @@
+#cloud-config
+hostname: __HOSTNAME__
+users:
+  - name: horsemen
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    shell: /bin/bash
+    lock_passwd: true
+    ssh_authorized_keys:
+      - "__SSH_KEY__"
+package_update: false
+packages:
+  - python3
+  - python3-yaml
+  - python3-venv
+  - tmux
+  - git
+  - curl
+write_files:
+  - path: /etc/sysctl.d/99-horsemen.conf
+    content: |
+      net.ipv4.ip_forward = 0
+      net.ipv6.conf.all.forwarding = 0
+  - path: /etc/ssh/sshd_config.d/99-horsemen.conf
+    content: |
+      PasswordAuthentication no
+runcmd:
+  - [sysctl, --system]
+# Tailscale is optional and is not installed by this seed.
+# On the orchestrator, later, if you want it:
+#   curl -fsSL https://tailscale.com/install.sh | sh && tailscale up
