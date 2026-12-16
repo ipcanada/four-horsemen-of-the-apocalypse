@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "horsemen"
+version = "0.1.0"
+description = "Shared-board orchestrator for four local OpenAI-compatible agents"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Isael Pelletier" }]
+dependencies = ["PyYAML>=6"]
+
+[project.scripts]
+horsemen = "horsemen.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["horsemen*"]

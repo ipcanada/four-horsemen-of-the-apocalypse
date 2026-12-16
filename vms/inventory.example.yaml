@@ -1,0 +1,64 @@
+# Copy to inventory.yaml and replace every REPLACE_ME.
+# host/discover.sh prints the PCI addresses, IOMMU groups, and NUMA nodes.
+# Nothing in this file was read from a the host.
+version: 1
+private_bridge: br-horsemen
+private_gateway: 192.168.100.1
+private_cidr: 192.168.100.0/24
+dhcp_range: 192.168.100.2,192.168.100.50
+lan_bridge: REPLACE_ME
+ovmf_code: /usr/share/OVMF/OVMF_CODE_4M.fd
+ovmf_vars_template: /usr/share/OVMF/OVMF_VARS_4M.fd
+nvram_dir: /var/lib/libvirt/qemu/nvram
+iso_path: /var/lib/horsemen/images/llm-asm-qwen4-nvidia-ga10x.iso
+serial_dir: /var/log/horsemen
+hugepage_kib: 1048576
+memory_mib: 32768
+gpus:
+  - name: gpu0
+    numa_node: REPLACE_ME
+    host_cpu: REPLACE_ME
+    memory_mib: 32768
+    mac: "52:54:00:30:90:00"
+    ipv4: 192.168.100.10
+    vnc_port: 5900
+    gpu_bdf: REPLACE_ME
+    audio_bdf: REPLACE_ME
+  - name: gpu1
+    numa_node: REPLACE_ME
+    host_cpu: REPLACE_ME
+    memory_mib: 32768
+    mac: "52:54:00:30:90:01"
+    ipv4: 192.168.100.11
+    vnc_port: 5901
+    gpu_bdf: REPLACE_ME
+    audio_bdf: REPLACE_ME
+  - name: gpu2
+    numa_node: REPLACE_ME
+    host_cpu: REPLACE_ME
+    memory_mib: 32768
+    mac: "52:54:00:30:90:02"
+    ipv4: 192.168.100.12
+    vnc_port: 5902
+    gpu_bdf: REPLACE_ME
+    audio_bdf: REPLACE_ME
+  - name: gpu3
+    numa_node: REPLACE_ME
+    host_cpu: REPLACE_ME
+    memory_mib: 32768
+    mac: "52:54:00:30:90:03"
+    ipv4: 192.168.100.13
+    vnc_port: 5903
+    gpu_bdf: REPLACE_ME
+    audio_bdf: REPLACE_ME
+orchestrator:
+  name: orchestrator
+  memory_mib: 2048
+  vcpus: 2
+  vnc_port: 5910
+  disk_path: /var/lib/libvirt/images/horsemen-orchestrator.qcow2
+  seed_iso: /var/lib/horsemen/orchestrator-seed.iso
+  ssh_authorized_key: REPLACE_ME
+  mac_private: "52:54:00:30:90:10"
+  mac_lan: "52:54:00:30:90:11"
+  ipv4_private: 192.168.100.2
